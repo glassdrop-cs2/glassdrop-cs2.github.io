@@ -1657,7 +1657,8 @@ body.chat-on { padding-right: 344px; }
 /* ---- header fit with the invite chip (checked from 360 to 1920 px with a $1,234,567 balance and a luck potion) ---- */
 .ref-chip span { display: none; }
 @media (min-width: 1600px) { .topbar { width: min(1560px, calc(100% - 28px)); } }
-@media (max-width: 1640px) { .topbar #nav button span { display: none; } }
+@media (min-width: 1740px) { .topbar { width: min(1700px, calc(100% - 28px)); } }
+@media (max-width: 1739px) { .topbar #nav button span { display: none; } }
 @media (max-width: 1280px) { .ref-chip { padding: 0; width: 34px; justify-content: center; } .ref-chip b { display: none; } }
 @media (max-width: 1100px) { .topbar #soundBtn { display: none; } }
 @media (max-width: 980px) { .logo .word { display: none; } }
@@ -1733,28 +1734,28 @@ body.xmas { --bg: #050a14; }
 .crate.g-xmas .deco svg.gi { width: 15cqw; height: 15cqw; }
 
 /* ---- Santa peeking out from the edge of the screen ---- */
-.santa-peek { position: fixed; z-index: 70; width: 104px; height: 130px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: #fff;
-  transition: transform .9s var(--spring), opacity .4s; -webkit-tap-highlight-color: transparent; }
-.santa-peek .sp-body { position: absolute; inset: 0; display: block; filter: drop-shadow(0 6px 12px rgba(0,0,0,.55)); }
-.santa-peek .sp-body svg { width: 100%; height: 100%; display: block; animation: spBob 2.2s ease-in-out infinite; }
-.santa-peek.s-left { left: 0; top: var(--pos); transform: translateX(-130%); }
-.santa-peek.s-left .sp-body { transform: rotate(62deg); }
-.santa-peek.s-left.in { transform: translateX(-6%); }
-.santa-peek.s-right { right: 0; top: var(--pos); transform: translateX(130%); }
-.santa-peek.s-right .sp-body { transform: rotate(-62deg); }
-.santa-peek.s-right.in { transform: translateX(6%); }
-.santa-peek.s-bottom { bottom: 0; left: var(--pos); transform: translateY(130%); }
-.santa-peek.s-bottom.in { transform: translateY(30%); }
-.sp-bubble { position: absolute; top: -26px; left: 50%; white-space: nowrap; padding: 5px 10px; border-radius: 12px; font-size: 12px; font-weight: 800; color: #b3161b; background: #fff;
-  box-shadow: 0 6px 16px rgba(0,0,0,.4); opacity: 0; transform: translateY(6px) scale(.9); transition: opacity .3s .9s, transform .3s .9s; pointer-events: none; }
-.santa-peek.s-left .sp-bubble { left: 80%; top: -6px; }
-.santa-peek.s-right .sp-bubble { left: auto; right: 80%; top: -6px; }
+.santa-peek { position: fixed; z-index: 70; width: 220px; height: 401px; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; color: #fff;
+  transition: transform 1s var(--spring), opacity .4s; -webkit-tap-highlight-color: transparent; }
+.santa-peek .sp-body { position: absolute; inset: 0; display: block; filter: drop-shadow(0 10px 18px rgba(0,0,0,.6)); }
+.santa-peek .sp-body img { width: 100%; height: 100%; display: block; user-select: none; -webkit-user-drag: none; animation: spLean 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.santa-peek.s-left { left: 0; top: var(--pos); transform: translate(-110%, -40%); }
+.santa-peek.s-left.in { transform: translate(-26%, -40%) rotate(4deg); }
+.santa-peek.s-right { right: 0; top: var(--pos); transform: translate(110%, -40%); }
+.santa-peek.s-right .sp-body { transform: scaleX(-1); }
+.santa-peek.s-right.in { transform: translate(26%, -40%) rotate(-4deg); }
+.santa-peek.s-bottom { bottom: 0; left: var(--pos); transform: translate(-50%, 105%); }
+.santa-peek.s-bottom.in { transform: translate(-50%, 58%); }
+.sp-bubble { position: absolute; top: 8%; left: 50%; white-space: nowrap; padding: 6px 12px; border-radius: 14px; font-size: 14px; font-weight: 800; color: #b3161b; background: #fff;
+  box-shadow: 0 6px 16px rgba(0,0,0,.4); opacity: 0; transform: translateY(6px) scale(.9); transition: opacity .3s 1s, transform .3s 1s; pointer-events: none; }
+.santa-peek.s-left .sp-bubble { left: 104%; }
+.santa-peek.s-right .sp-bubble { left: auto; right: 104%; }
+.santa-peek.s-bottom .sp-bubble { top: -10px; left: 70%; }
 .santa-peek.in .sp-bubble { opacity: 1; transform: none; }
 .santa-peek.got { opacity: 0; transition: opacity .6s, transform .6s; }
-.santa-peek.got .sp-body { scale: 1.3; transition: scale .6s; }
-@keyframes spBob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
-@media (prefers-reduced-motion: reduce) { .santa-peek .sp-body svg { animation: none; } }
-@media (max-width: 760px) { .santa-peek { width: 84px; height: 105px; } .santa-peek.s-bottom { bottom: 64px; } }
+.santa-peek.got .sp-body img { scale: 1.15; transition: scale .6s; }
+@keyframes spLean { 0%, 100% { rotate: 0deg; } 50% { rotate: 3deg; } }
+@media (prefers-reduced-motion: reduce) { .santa-peek .sp-body img { animation: none; } }
+@media (max-width: 760px) { .santa-peek { width: 140px; height: 255px; } .santa-peek.s-bottom { bottom: 60px; } }
 
 /* ---- Santa's house ---- */
 .xm-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: center; padding: 24px; border-radius: var(--r-xl, 28px); margin-bottom: 18px; }
@@ -1784,16 +1785,16 @@ body.xmas { --bg: #050a14; }
 .xg.open { border-color: rgba(48,209,88,.3); }
 .xg.just { animation: xgPop .7s var(--spring); }
 @keyframes xgPop { from { transform: scale(.85); opacity: .3; } to { transform: none; opacity: 1; } }
-.xg-box { position: relative; width: 124px; height: 124px; margin-top: 6px; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: #222; cursor: pointer; font: inherit; color: #fff;
-  box-shadow: 0 12px 24px -10px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.12); transition: transform .35s var(--spring), box-shadow .35s; }
-.xg-box img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s var(--smooth), filter .4s; }
+.xg-box { position: relative; width: 124px; height: 124px; margin-top: 6px; padding: 0; border: 0; border-radius: 18px; background: none; cursor: pointer; font: inherit; color: #fff;
+  transition: transform .35s var(--spring), box-shadow .35s; }
+.xg-box img { width: 100%; height: 100%; object-fit: contain; display: block; filter: drop-shadow(0 10px 12px rgba(0,0,0,.55)); transition: transform .5s var(--smooth), filter .4s; }
 .xg-box[disabled] { cursor: default; }
 .xg-box em { position: absolute; left: 8px; top: 8px; font-style: normal; font-size: 13px; font-weight: 900; min-width: 26px; height: 26px; line-height: 26px; border-radius: 50%; background: rgba(0,0,0,.55); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); }
 .xg.ready { border-color: rgba(255,214,106,.35); }
 .xg.ready .xg-box { animation: xgWiggle 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * -.23s); }
-.xg.ready .xg-box:hover { transform: translateY(-4px) scale(1.04); box-shadow: 0 18px 30px -10px rgba(0,0,0,.9), 0 0 0 2px rgba(255,214,106,.6); }
+.xg.ready .xg-box:hover { transform: translateY(-4px) scale(1.04); }
 .xg.ready .xg-box:hover img { transform: scale(1.08); }
-.xg.wait .xg-box img { filter: saturate(.5) brightness(.6); }
+.xg.wait .xg-box img { filter: saturate(.5) brightness(.6) drop-shadow(0 10px 12px rgba(0,0,0,.55)); }
 .xg.opening .xg-box { animation: xgShake .5s ease-in-out 2; }
 .xg.opening .xg-box img { transform: scale(1.4); filter: brightness(2) blur(2px); opacity: 0; transition: transform .6s .6s var(--smooth), filter .6s .6s, opacity .5s .8s; }
 @keyframes xgWiggle { 0%, 86%, 100% { transform: none; } 90% { transform: rotate(-5deg); } 94% { transform: rotate(5deg); } 97% { transform: rotate(-2deg); } }
@@ -1826,3 +1827,4 @@ body.xmas { --bg: #050a14; }
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 20'%3E%3Cpath d='M3 15C4 7 9 2 15 2c4 0 6 3 7 7l1 5-3 .5-2-5c-1.5 2-4 4-8 5z' fill='%23d7262e'/%3E%3Crect x='1' y='13' width='18' height='5' rx='2.5' fill='%23fff'/%3E%3Ccircle cx='22.5' cy='15' r='2.6' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat; }
 .top-li .fr-w-star::after { top: -14px; transform: scale(.65); transform-origin: 50% 100%; }
 .top-li .fr-w-santa::after { right: -10px; top: -12px; transform: rotate(24deg) scale(.7); }
+.list .li img.tr-mini { display: inline-block; width: 20px; height: 20px; object-fit: contain; vertical-align: -5px; margin-left: 5px; }

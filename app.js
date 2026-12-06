@@ -45,6 +45,8 @@ const ICON = {
   swords: svg('<path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5 14 2h3v3l-4.5 4.5M5 14l4 4M7 17l-3 3M3 19l2 2"/>'),
   trophy: svg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>'),
   sOn: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
+  mOn: svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+  mOff: svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path d="m3 3 18 18"/>'),
   sOff: svg('<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>', 3),
   back: svg('<path d="m15 18-6-6 6-6"/>', 2.5),
@@ -392,7 +394,7 @@ const BONUS_CD = 120e3, BONUS_AMT = 15;
 const freshStats = () => ({ opened: 0, spent: 0, sold: 0, upW: 0, upL: 0, bw: 0, bl: 0, best: null });
 const fresh = () => ({ bal: 100, inv: [], hist: [], uid: 1, lastBonus: 0, bonusN: 0, xp: 0, quests: {}, perks: [], steam: [], luckUntil: 0, bpClaimed: [], dailyLast: null, dailyStreak: 0, pumpkins: [], pumpkinDone: false, stats: freshStats() });
 const bonusAmt = n => n % 100 === 0 ? 1000 : n % 10 === 0 ? 100 : BONUS_AMT;
-let SET = { sound: true, fast: false, feedPop: true };
+let SET = { sound: true, music: true, fast: false, feedPop: true };
 try { SET = Object.assign(SET, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch {}
 let S = fresh();
 if (!ONLINE) { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) { S = Object.assign(fresh(), o); if (o.sound != null && !localStorage.getItem(SKEY)) { SET.sound = o.sound; SET.fast = !!o.fast; } } } catch {} }
@@ -709,6 +711,25 @@ const soundBtn = $('#soundBtn');
 const drawSound = () => { soundBtn.innerHTML = SET.sound ? ICON.sOn : ICON.sOff; };
 soundBtn.onclick = () => { SET.sound = !SET.sound; saveSet(); drawSound(); SFX.click(); };
 drawSound();
+
+// winter background music (until Jan 1): starts after the first click, since browsers block autoplay
+const MUSIC = (() => {
+  const on = () => Date.now() < Date.parse('2027-01-01T00:00:00+02:00'), btn = $('#musicBtn');
+  let au = null;
+  const play = () => {
+    if (!SET.music || !on() || document.hidden) return;
+    if (!au) { au = new Audio('xm-music.mp3'); au.loop = true; au.volume = .22; au.preload = 'auto'; }
+    au.play().catch(() => {});
+  };
+  const stop = () => { if (au) au.pause(); };
+  const draw = () => { btn.hidden = !on(); btn.innerHTML = SET.music ? ICON.mOn : ICON.mOff; btn.title = SET.music ? 'Музыка: выключить' : 'Музыка: включить'; };
+  btn.onclick = e => { e.stopPropagation(); SET.music = !SET.music; saveSet(); draw(); SET.music ? play() : stop(); };
+  const first = () => { removeEventListener('pointerdown', first, true); removeEventListener('keydown', first, true); play(); };
+  addEventListener('pointerdown', first, true); addEventListener('keydown', first, true);
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : (au && play()));
+  draw();
+  return { play, stop, draw };
+})();
 
 /* ================= online / traffic ================= */
 const statsEl = $('#siteStats');
@@ -2057,7 +2078,7 @@ function medalSeason(lvl, season = 1) {
   <path d="M50 40l36 20.5v41L50 122 14 101.5v-41z" fill="url(#${id}f)" stroke="url(#${id}g)" stroke-width="3.5" stroke-linejoin="round"/>
   <path d="M50 48l29 16.5v33L50 114 21 97.5v-33z" fill="none" stroke="${g[1]}" stroke-opacity=".35"/>
   ${w ? `<g stroke="#bfe9ff" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"><path d="M50 58v52M28 71l44 26M28 97l44-26"/></g>` : ''}
-  <text x="50" y="66" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.4" fill="${w ? '#cfeeff' : '#e9c46a'}">${w ? 'ЗИМА 2026' : 'СЕЗОН 1'}</text>
+  <text x="50" y="66" text-anchor="middle" font-size="7" font-weight="800" letter-spacing="1.4" fill="${w ? '#cfeeff' : '#e9c46a'}">${w ? 'СЕЗОН 2' : 'СЕЗОН 1'}</text>
   <text x="50" y="96" text-anchor="middle" font-size="${lvl >= 100 ? 23 : 28}" font-weight="900" fill="url(#${id}g)">${lvl}</text>
   <text x="50" y="107" text-anchor="middle" font-size="6.2" font-weight="800" letter-spacing="1.2" fill="${w ? '#9fc4e6' : '#b9a6d8'}">УРОВЕНЬ</text>
   ${w ? mdSpark(80, 52, 6) + mdSpark(22, 110, 4) : ''}</svg>`;
@@ -2101,8 +2122,8 @@ const pubMedal = p => ({ prem: !!(p.bp_s1_prem || (p.bp_premium && !bpEnded())),
 // one medal per kind; the case medal replaces itself with the next metal
 function medalsOf(p, mine) {
   const out = [];
-  if (p.s2prem) out.push({ svg: medalSeason(p.s2lvl, 2), t: `Зимний сезон · ${p.s2lvl} уровень`, s: bpS() === 2 && bpSeason() ? 'премиум-пропуск · уровень растёт до конца сезона' : 'уровень зафиксирован' });
-  else if (mine && bpS() === 2 && bpSeason()) out.push({ svg: medalSeason(p.s2lvl || 1, 2), lock: true, t: 'Медаль зимнего сезона', s: 'за премиум-пропуск сезона 2 · покажет твой уровень' });
+  if (p.s2prem) out.push({ svg: medalSeason(p.s2lvl, 2), t: `Сезон 2 · ${p.s2lvl} уровень`, s: bpS() === 2 && bpSeason() ? 'премиум-пропуск · уровень растёт до конца сезона' : 'уровень зафиксирован' });
+  else if (mine && bpS() === 2 && bpSeason()) out.push({ svg: medalSeason(p.s2lvl || 1, 2), lock: true, t: 'Медаль сезона 2', s: 'за премиум-пропуск сезона 2 · покажет твой уровень' });
   if (p.xmas >= XMAS_N && XMAS_N) out.push({ svg: medalXmas(), t: 'Домик Санты 2026', s: 'все подарки под ёлкой открыты' });
   else if (mine && xmasOn()) out.push({ svg: medalXmas(), lock: true, t: 'Домик Санты 2026', s: `${p.xmas} из ${XMAS_N} подарков открыто` });
   if (p.prem) out.push({ svg: medalSeason(p.lvl), t: `Сезон 1 · ${p.lvl} уровень`, s: bpEnded() ? 'уровень зафиксирован' : 'премиум-пропуск · уровень растёт до конца сезона' });
@@ -2207,10 +2228,10 @@ const fireOf = l => FIRE_AT.filter(x => l >= x).length;
 const fireCls = l => fireOf(l) ? 'fire fire-' + fireOf(l) : '';
 const lvlChip = l => `<span class="lvl-chip ${fireCls(l)}">ур. ${l}</span>`;
 function drawLevel() {
-  const L = levelOf(S.xp || 0);
+  const L = bpLvl();
   if (lvlEl) {
     lvlEl.innerHTML = `<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="3"/><circle cx="20" cy="20" r="17" fill="none" stroke="url(#lvg)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${106.8 * L.k} 200" transform="rotate(-90 20 20)"/><defs><linearGradient id="lvg"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#b26bff"/></linearGradient></defs></svg><b>${L.lvl}</b>${anythingToClaim() ? '<i class="dot"></i>' : ''}`;
-    lvlEl.title = `Уровень ${L.lvl} · ${L.cur}/${L.need} XP — квесты и ежедневный бонус`;
+    lvlEl.title = `Уровень сезона ${L.lvl} · ${L.cur}/${L.need} XP — квесты и ежедневный бонус`;
     lvlEl.className = 'lvl-badge ' + fireCls(L.lvl);
   }
   $$('[data-r="quests"]').forEach(b => b.classList.toggle('has-dot', anythingToClaim()));
@@ -2262,7 +2283,7 @@ async function claimQuest(type, btn) {
 
 function viewQuests() {
   const draw = () => {
-    const L = levelOf(S.xp || 0), st = nextStreak(), ready = dailyReady();
+    const L = bpLvl(), st = nextStreak(), ready = dailyReady();
     const days = Array.from({ length: 7 }, (_, i) => {
       const day = Math.max(1, st - (ready ? 0 : 0) - 3) + i;
       const done = day < st || (!ready && day === st);
@@ -2285,7 +2306,7 @@ function viewQuests() {
       <div class="lvl-info">
         <h1>Квесты и награды</h1>
         <div class="xpbar"><i style="width:${(L.k * 100).toFixed(1)}%"></i></div>
-        <div class="ev-note">${L.cur} / ${L.need} XP до ${L.lvl + 1} уровня · всего ${S.xp || 0} XP</div>
+        <div class="ev-note">${L.cur} / ${L.need} XP до ${L.lvl + 1} уровня · за сезон ${(bpS() === 1 ? S.xp || 0 : Math.max(0, (S.xp || 0) - (S.bpXp0 || 0))).toLocaleString('ru-RU')} XP</div>
       </div>
     </section>
     ${ONLINE ? `<div class="section-head"><h2>${gi('ticket')} Боевой пропуск</h2><span class="sub">${bpS() === 1 ? 'награда за каждый уровень' : 'уровень пропуска считается по XP, набранному с начала сезона'} · XP дают кейсы, апгрейды, баттлы, подъём и квесты</span></div>
@@ -2294,7 +2315,7 @@ function viewQuests() {
       ${bpS_ === 1 ? `<div class="bp-plan"><span>Эксклюзив сезона</span><b>${gi('sparkle')} 4 рамки и медаль</b></div>` : `<div class="bp-plan"><span>Уровень пропуска</span><b>${BL.lvl} · ${BL.cur} / ${BL.need} XP</b></div><div class="bp-plan"><span>Эксклюзив сезона</span><b>${gi('snow')} 4 зимние рамки и медаль</b></div>`}
       <div class="bp-plan"><span>Бесплатно</span><b>${bpList.filter(r => r.free).length} из ${bpList.length} наград</b></div>
       <div class="bp-plan prem"><span>Премиум</span><b>${S.bpPremium ? `${ICON.check} активен` : `все награды · ${money((se || BP_SEASONS[BP_SEASONS.length - 1]).price)}`}</b></div>
-      ${bpS_ === 2 ? `<div class="bp-medal ${S.s2prem ? '' : 'locked'}">${medalSeason(s2Lvl(), 2)}<div><span>${S.s2prem ? 'Твоя зимняя медаль' : 'Медаль за премиум'}</span><b>${S.s2prem ? 'уровень растёт до конца сезона' : 'покажет твой уровень'}</b></div></div>` : ''}
+      ${bpS_ === 2 ? `<div class="bp-medal ${S.s2prem ? '' : 'locked'}">${medalSeason(s2Lvl(), 2)}<div><span>${S.s2prem ? 'Твоя медаль сезона 2' : 'Медаль за премиум'}</span><b>${S.s2prem ? 'уровень растёт до конца сезона' : 'покажет твой уровень'}</b></div></div>` : ''}
       ${bpS_ === 1 ? `<div class="bp-medal ${S.s1prem ? '' : 'locked'}">${medalSeason(s1Lvl())}<div><span>${S.s1prem ? 'Твоя медаль сезона' : 'Медаль за премиум'}</span><b>${S.s1prem ? (bpEnded() ? 'уровень зафиксирован' : 'уровень растёт до конца сезона') : 'покажет твой уровень'}</b></div></div>` : ''}
       <div class="grow"></div>${bpReady.length > 1 ? `<button class="btn green sm" data-act="bpAll">Забрать всё (${bpReady.length})</button>` : ''}
       ${!S.bpPremium && se ? `<button class="btn primary sm" data-act="buyPass">Купить премиум${bpLockedList().length ? ` · ${bpLockedList().length} наград ждут` : ''}</button>` : ''}</div>
@@ -2421,16 +2442,6 @@ function santaSpot() {
   return { r: SANTA_ROUTES[h % SANTA_ROUTES.length], side: ['left', 'right', 'bottom'][(h >>> 8) % 3], pos: 18 + (h >>> 12) % 60, delay: 1500 + ((h >>> 20) % 5) * 1000 };
 }
 const SIDE_RU = { left: 'с левого края экрана', right: 'с правого края экрана', bottom: 'снизу экрана' };
-const SANTA_SVG = `<svg viewBox="0 0 120 150" aria-hidden="true">
-  <path d="M18 70c2-34 22-58 52-58 20 0 34 10 42 28l8 30-14 2-8-18c-6 8-14 12-24 12z" fill="#d7262e"/><path d="M60 13c18 0 30 8 38 24" stroke="#ff6b6b" stroke-width="5" fill="none" stroke-linecap="round" opacity=".6"/>
-  <circle cx="114" cy="72" r="10" fill="#fff"/>
-  <path d="M30 84h60v14a30 30 0 0 1-60 0z" fill="#ffd2b8"/>
-  <path d="M22 96c0 30 17 50 38 50s38-20 38-50c-9 7-21 10-38 10s-29-3-38-10z" fill="#fff"/><path d="M40 112c6 4 34 4 40 0" stroke="#e8eef5" stroke-width="3" fill="none"/>
-  <rect x="16" y="64" width="88" height="20" rx="10" fill="#fff"/><rect x="16" y="64" width="88" height="20" rx="10" fill="none" stroke="#e6edf5" stroke-width="2"/>
-  <ellipse cx="47" cy="93" rx="4" ry="5" fill="#2b1a12"/><ellipse cx="73" cy="93" rx="4" ry="5" fill="#2b1a12"/><circle cx="48.5" cy="91" r="1.4" fill="#fff"/><circle cx="74.5" cy="91" r="1.4" fill="#fff"/>
-  <ellipse cx="60" cy="103" rx="7" ry="5.5" fill="#ff8a7a"/><ellipse cx="38" cy="102" rx="6" ry="3.5" fill="#ff9a8f" opacity=".55"/><ellipse cx="82" cy="102" rx="6" ry="3.5" fill="#ff9a8f" opacity=".55"/>
-  <path d="M44 112c5-6 11-6 16-2 5-4 11-4 16 2-6 1-11 0-16-3-5 3-10 4-16 3z" fill="#f1f4f8"/>
-</svg>`;
 let santaT = 0;
 function placeSanta() {
   clearTimeout(santaT);
@@ -2443,7 +2454,7 @@ function placeSanta() {
     const b = document.createElement('button');
     b.id = 'santaPeek'; b.className = `santa-peek s-${sp.side}`; b.setAttribute('aria-label', 'Санта — нажми, чтобы забрать подарок');
     b.style.setProperty('--pos', sp.pos + '%');
-    b.innerHTML = `<span class="sp-body">${SANTA_SVG}</span><span class="sp-bubble">Хо-хо-хо!</span>`;
+    b.innerHTML = `<span class="sp-body"><img src="santa.webp" alt="" draggable="false"></span><span class="sp-bubble">Хо-хо-хо!</span>`;
     document.body.appendChild(b);
     requestAnimationFrame(() => requestAnimationFrame(() => b.classList.add('in')));
   }, sp.delay);
