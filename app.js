@@ -2435,7 +2435,15 @@ const xmasReady = () => xmasOn() && !!ME && S.xmasLast !== utcDay(0) && (S.xmasG
 const santaReady = () => xmasOn() && !!ME && S.santaLast !== utcDay(0);
 const nyLeft = () => { const ms = NEW_YEAR - Date.now(); if (ms <= 0) return 'с Новым годом!'; const d = Math.floor(ms / 864e5); return `${d ? d + ' дн. ' : ''}${hms(ms % 864e5)}`; };
 // where Santa hides today: one page and one edge of the screen, the same for the player all (UTC) day
-const SANTA_ROUTES = ['', 'battles', 'climb', 'upgrade', 'quests', 'top', 'profile', 'inventory', 'steam', 'life'];
+const SANTA_ROUTES = ['', 'battles', 'climb', 'upgrade', 'quests', 'top', 'profile', 'inventory'];
+const SANTA_TAB = { '': 'Кейсы', battles: 'Баттлы', climb: 'Подъём', upgrade: 'Апгрейд', quests: 'Квесты', top: 'Топ', profile: 'Профиль', inventory: 'Инвентарь' };
+// hint: today's tab plus two other tabs, in a fixed order for the day
+function santaHint() {
+  const sp = santaSpot(), others = SANTA_ROUTES.filter(r => r !== sp.r);
+  let h = 0; for (const ch of utcDay(0)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const a = others[h % others.length], b = others[(h >>> 4) % others.length] === a ? others[(h % others.length + 1) % others.length] : others[(h >>> 4) % others.length];
+  return [sp.r, a, b].sort((x, y) => SANTA_ROUTES.indexOf(x) - SANTA_ROUTES.indexOf(y)).map(r => `<b>«${SANTA_TAB[r]}»</b>`);
+}
 function santaSpot() {
   let h = 2166136261;
   for (const ch of (ME ? ME.id : '') + utcDay(0)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
@@ -2497,7 +2505,8 @@ function santaCardHTML(link) {
   const sp = santaSpot(), ready = santaReady();
   return `<section class="q-card santa-card glass-flat">
     <div class="q-head"><span class="q-ico">${gi('santa')}</span><div><h3>Найди Санту</h3><div class="ev-note">найден ${S.santaN || 0} ${plural(S.santaN || 0, 'раз', 'раза', 'раз')}</div></div></div>
-    <div class="ev-note rules">Каждый день Санта выглядывает из-за края экрана на одной из вкладок сайта. Нажми на него — получишь случайный подарок: деньги, праздничные кейсы, зелье удачи, а иногда и кейс с ножом. ${ready ? `Сегодня он выглядывает <b>${SIDE_RU[sp.side]}</b>.` : ''}</div>
+    <div class="ev-note rules">Каждый день Санта выглядывает из-за края экрана на одной из вкладок сайта. Нажми на него — получишь случайный подарок: деньги, праздничные кейсы, зелье удачи, а иногда и кейс с ножом. </div>
+    ${ready ? (() => { const t = santaHint(); return `<div class="santa-hint">${gi('santa')}<span>Подсказка на сегодня: Санта на одной из вкладок — ${t[0]}, ${t[1]} или ${t[2]}. Открой вкладку и подожди пару секунд: он выглянет <b>${SIDE_RU[sp.side]}</b>.</span></div>`; })() : ''}
     <div class="q-reward ${ready ? '' : 'done'}">${!xmasOn() ? 'Акция завершена' : ready ? 'Сегодня ещё не найден · +150 XP' : '✓ Сегодня найден · завтра он спрячется снова'}</div>
     ${link ? `<button class="btn sm" data-go="#/santa">${gi('tree')} Домик Санты${xmasReady() ? ' · подарок ждёт' : ''}</button>` : ''}
   </section>`;
