@@ -44,6 +44,13 @@ alter table profiles add column if not exists bp_premium boolean not null defaul
 alter table profiles add column if not exists bp_s1_prem boolean not null default false;
 alter table profiles add column if not exists bp_xp0 int not null default 0;
 alter table profiles add column if not exists bp_s1_lvl int;   -- season 1 level; stops changing when the season ends
+-- winter 2026: season 2 premium and level are kept after the season (frames, medal); Santa's house and Santa on the pages
+alter table profiles add column if not exists bp_s2_prem boolean not null default false;
+alter table profiles add column if not exists bp_s2_lvl int;
+alter table profiles add column if not exists xmas_gifts int[] not null default '{}';
+alter table profiles add column if not exists xmas_last date;
+alter table profiles add column if not exists santa_last date;
+alter table profiles add column if not exists santa_n int not null default 0;
 alter table profiles add column if not exists frame text;      -- profile frame the player wears
 -- referrals: who invited this player, whether the inviter already got the $250, and the inviter's income
 alter table profiles add column if not exists ref_by uuid references profiles(id) on delete set null;
@@ -117,6 +124,8 @@ do $p$ begin
     alter table bp_rewards add primary key (season, level);
   end if;
 end $p$;
+-- Santa's house: 14 presents with fixed contents (seed)
+create table if not exists xmas_rewards (gift int primary key, kind text not null, amount numeric, case_id text, n int, skin_id int, code text, mins int, frame text);
 create table if not exists perks (
   id bigserial primary key, owner uuid not null references profiles on delete cascade,
   kind text not null, case_id text, mins int, src text not null default 'pass', created_at timestamptz not null default now()
@@ -174,7 +183,7 @@ create index if not exists battle_drops_b on battle_drops (battle_id);
 
 -- ============ row level security: everyone reads, nobody writes directly ============
 do $$ declare t text; begin
-  foreach t in array array['skins','cases','case_items','profiles','inventory','drops','battles','battle_players','battle_drops','bp_rewards','perks','steam_items','climbs','seasons','trophies'] loop
+  foreach t in array array['skins','cases','case_items','profiles','inventory','drops','battles','battle_players','battle_drops','bp_rewards','perks','steam_items','climbs','seasons','trophies','xmas_rewards'] loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists read_all on %I', t);
     execute format('create policy read_all on %I for select using (true)', t);
@@ -189,6 +198,7 @@ select p.id, p.nickname, p.balance, coalesce(i.v, 0)::numeric(14,2) as inv_value
 , p.avatar, p.bio
 , p.bp_s1_prem
 , p.time_ping
+, p.bp_s2_prem, p.bp_s2_lvl, cardinality(p.xmas_gifts) as xmas_n
 from profiles p left join (select owner, sum(price) v from inventory group by owner) i on i.owner = p.id
 left join (select owner, sum(price) v from steam_items group by owner) sv on sv.owner = p.id;
 
@@ -726,7 +736,7 @@ create or replace function buy_pass() returns jsonb language plpgsql security de
 declare uid uuid := auth.uid(); bal numeric; s int := bp_ready(); price numeric := bp_price(bp_cur());
 begin
   if (select bp_premium from profiles where id = uid) then raise exception 'ALREADY_PREMIUM'; end if;
-  update profiles set balance = balance - price, spent = spent + price, bp_premium = true, bp_s1_prem = bp_s1_prem or s = 1
+  update profiles set balance = balance - price, spent = spent + price, bp_premium = true, bp_s1_prem = bp_s1_prem or s = 1, bp_s2_prem = bp_s2_prem or s = 2
    where id = uid and balance >= price returning balance into bal;
   if not found then raise exception 'NO_FUNDS'; end if;
   return jsonb_build_object('balance', bal);
@@ -737,6 +747,7 @@ update profiles set bp_s1_prem = true where bp_premium and not bp_s1_prem and no
 create or replace function bp_track_lvl() returns trigger language plpgsql as $$
 begin
   if now() < bp_end() then new.bp_s1_lvl := level_of(new.xp); end if;
+  if now() >= bp_end() and now() < bp2_end() then new.bp_s2_lvl := level_of(greatest(new.xp - new.bp_xp0, 0)); end if;
   return new;
 end $$;
 drop trigger if exists bp_track_lvl on profiles;
@@ -745,7 +756,8 @@ update profiles set bp_s1_lvl = level_of(xp) where now() < bp_end() and bp_s1_lv
 
 -- season 1 profile frames: the first is free, the rest need the premium pass; only obtainable while the season runs
 create or replace function frame_req(p_frame text) returns int language sql immutable as $f$
-  select case p_frame when 's1-ember' then 10 when 's1-neon' then 25 when 's1-obsidian' then 50 when 's1-crown' then 100 end $f$;
+  select case p_frame when 's1-ember' then 10 when 's1-neon' then 25 when 's1-obsidian' then 50 when 's1-crown' then 100
+                      when 'w-snow' then 10 when 'w-garland' then 25 when 'w-ice' then 50 when 'w-star' then 100 when 'w-santa' then 0 end $f$;
 create or replace function set_frame(p_frame text) returns text language plpgsql security definer set search_path = public as $$
 declare uid uuid := auth.uid(); p profiles; need int;
 begin
@@ -754,8 +766,15 @@ begin
   if p_frame is not null then
     need := frame_req(p_frame);
     if need is null then raise exception 'BAD_FRAME'; end if;
-    if coalesce(p.bp_s1_lvl, 0) < need then raise exception 'LEVEL_LOCKED'; end if;
-    if p_frame <> 's1-ember' and not p.bp_s1_prem then raise exception 'PREMIUM_REQUIRED'; end if;
+    if p_frame like 's1-%' then
+      if coalesce(p.bp_s1_lvl, 0) < need then raise exception 'LEVEL_LOCKED'; end if;
+      if p_frame <> 's1-ember' and not p.bp_s1_prem then raise exception 'PREMIUM_REQUIRED'; end if;
+    elsif p_frame = 'w-santa' then
+      if not exists (select 1 from xmas_rewards where frame = p_frame and gift = any(p.xmas_gifts)) then raise exception 'GIFT_LOCKED'; end if;
+    else
+      if coalesce(p.bp_s2_lvl, 0) < need then raise exception 'LEVEL_LOCKED'; end if;
+      if p_frame <> 'w-snow' and not p.bp_s2_prem then raise exception 'PREMIUM_REQUIRED'; end if;
+    end if;
   end if;
   update profiles set frame = p_frame where id = uid;
   return p_frame;
@@ -1195,6 +1214,87 @@ revoke all on function site_stats() from public;
 grant execute on function site_stats() to anon, authenticated;
 -- read-only access for the site (writes happen only inside the functions above)
 grant usage on schema public to anon, authenticated;
-grant select on skins, cases, case_items, profiles, inventory, drops, battles, battle_players, battle_drops, leaderboard, bp_rewards, perks, steam_items, climbs, seasons, trophies to anon, authenticated;
+grant select on skins, cases, case_items, profiles, inventory, drops, battles, battle_players, battle_drops, leaderboard, bp_rewards, perks, steam_items, climbs, seasons, trophies, xmas_rewards to anon, authenticated;
 alter table season_snap enable row level security;
 grant select on chat_messages to authenticated;  -- RLS policy chat_read decides which rows
+
+-- ============ winter 2026: Santa's house (one present a day) and Santa hiding on the pages ============
+create or replace function xmas_end() returns timestamptz language sql immutable as $f$ select timestamptz '2027-01-01 00:00:00+02' $f$;
+
+-- season 2 premium bought after season 1 closed; season 2 level for everybody
+do $$ begin
+  if exists (select 1 from seasons where id = 1 and closed_at is not null) then
+    update profiles set bp_s2_prem = true where bp_premium and not bp_s2_prem and now() < bp2_end();
+    update profiles set bp_s2_lvl = level_of(greatest(xp - bp_xp0, 0)) where now() < bp2_end() and bp_s2_lvl is distinct from level_of(greatest(xp - bp_xp0, 0));
+  end if;
+end $$;
+
+-- hands out one reward: money, luck potion, free case openings or a skin
+create or replace function xmas_give(p_uid uuid, p_nick text, p_kind text, p_amount numeric, p_case text, p_n int, p_skin int, p_code text, p_mins int, p_src text, p_extra text)
+returns jsonb language plpgsql as $$
+declare d jsonb; iid bigint; f float8;
+begin
+  if p_kind = 'money' then
+    update profiles set balance = balance + p_amount where id = p_uid;
+    return jsonb_build_object('kind', 'money', 'amount', p_amount);
+  elsif p_kind = 'luck' then
+    insert into perks (owner, kind, mins, src) values (p_uid, 'luck', p_mins, p_src);
+    return jsonb_build_object('kind', 'luck', 'mins', p_mins);
+  elsif p_kind = 'case' then
+    insert into perks (owner, kind, case_id, src) select p_uid, 'case', p_case, p_src from generate_series(1, p_n);
+    return jsonb_build_object('kind', 'case', 'case_id', p_case, 'n', p_n);
+  elsif p_kind = 'skin' then
+    f := roll_code_float(p_skin, p_code);
+    d := jsonb_build_object('skin', p_skin, 'float', f, 'st', false, 'price', price_of(p_skin, f, false));
+    iid := grant_item(p_uid, d, p_src);
+    insert into drops (user_id, nickname, skin_id, float, st, price, source, extra)
+    values (p_uid, p_nick, p_skin, f, false, (d->>'price')::numeric, p_src, p_extra);
+    return jsonb_build_object('kind', 'skin', 'item', d || jsonb_build_object('id', iid));
+  end if;
+  return jsonb_build_object('kind', p_kind);
+end $$;
+
+-- Santa's house: open one of the 14 presents, one a day (UTC day, like the daily bonus), until Dec 31
+create or replace function xmas_open(p_gift int) returns jsonb language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid(); p profiles; r xmas_rewards; d jsonb;
+begin
+  if now() >= xmas_end() then raise exception 'XMAS_ENDED'; end if;
+  select * into p from profiles where id = uid for update;
+  if not found then raise exception 'NO_PROFILE'; end if;
+  select * into r from xmas_rewards where gift = p_gift;
+  if not found then raise exception 'BAD_GIFT'; end if;
+  if p_gift = any(p.xmas_gifts) then raise exception 'ALREADY_OPENED'; end if;
+  if p.xmas_last = current_date then raise exception 'XMAS_TOMORROW:%', ceil(extract(epoch from ((current_date + 1)::timestamptz - now()))); end if;
+  update profiles set xmas_gifts = xmas_gifts || p_gift, xmas_last = current_date, xp = xp + 100 where id = uid;
+  if r.kind = 'frame' then d := jsonb_build_object('kind', 'frame', 'frame', r.frame);
+  else d := xmas_give(uid, p.nickname, r.kind, r.amount, r.case_id, r.n, r.skin_id, r.code, r.mins, 'xmas', 'Домик Санты'); end if;
+  select jsonb_build_object('gift', p_gift, 'reward', d, 'xp', 100, 'balance', balance, 'gifts', to_jsonb(xmas_gifts), 'last', xmas_last) into d from profiles where id = uid;
+  return d;
+end $$;
+
+-- Santa peeks out once a day somewhere on the site; finding him gives a random present
+create or replace function santa_find() returns jsonb language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid(); p profiles; k float8 := random(); d jsonb;
+begin
+  if now() >= xmas_end() then raise exception 'XMAS_ENDED'; end if;
+  select * into p from profiles where id = uid for update;
+  if not found then raise exception 'NO_PROFILE'; end if;
+  if p.santa_last = current_date then raise exception 'SANTA_DONE:%', ceil(extract(epoch from ((current_date + 1)::timestamptz - now()))); end if;
+  update profiles set santa_last = current_date, santa_n = santa_n + 1, xp = xp + 150 where id = uid;
+  d := case
+    when k < .38 then xmas_give(uid, p.nickname, 'money', (array[50, 75, 100, 150])[1 + floor(random() * 4)::int], null, null, null, null, null, 'santa', null)
+    when k < .58 then xmas_give(uid, p.nickname, 'luck', null, null, null, null, null, (array[15, 20, 30])[1 + floor(random() * 3)::int], 'santa', null)
+    when k < .80 then xmas_give(uid, p.nickname, 'case', null, 'c-xmas-gift', (array[2, 3, 5])[1 + floor(random() * 3)::int], null, null, null, 'santa', null)
+    when k < .90 then xmas_give(uid, p.nickname, 'case', null, 'c-xmas', 1, null, null, null, 'santa', null)
+    when k < .97 then xmas_give(uid, p.nickname, 'money', 300, null, null, null, null, null, 'santa', null)
+    when k < .995 then xmas_give(uid, p.nickname, 'money', 500, null, null, null, null, null, 'santa', null)
+    else xmas_give(uid, p.nickname, 'case', null, 'c-xmas-knife', 1, null, null, null, 'santa', null) end;
+  select jsonb_build_object('reward', d, 'xp', 150, 'balance', balance, 'n', santa_n, 'last', santa_last) into d from profiles where id = uid;
+  return d;
+end $$;
+revoke all on function xmas_give(uuid, text, text, numeric, text, int, int, text, int, text, text) from public, anon, authenticated;
+revoke all on function xmas_open(int) from public, anon;
+revoke all on function santa_find() from public, anon;
+grant execute on function xmas_open(int) to authenticated;
+grant execute on function santa_find() to authenticated;
+
