@@ -125,6 +125,9 @@ do $p$ begin
   end if;
 end $p$;
 -- Santa's house: 14 presents with fixed contents (seed)
+-- seasonal cases taken off sale (Halloween, Black Friday); free openings still work
+alter table cases add column if not exists retired boolean;
+update cases set retired = true where id in ('c-halloween', 'c-haunted', 'c-reaper', 'c-bf', 'c-bf-deal');
 create table if not exists xmas_rewards (gift int primary key, kind text not null, amount numeric, case_id text, n int, skin_id int, code text, mins int, frame text);
 create table if not exists perks (
   id bigserial primary key, owner uuid not null references profiles on delete cascade,
@@ -441,6 +444,7 @@ declare uid uuid := auth.uid(); c cases; cost numeric; nick text; bal numeric;
 begin
   select * into c from cases where id = p_case;
   if not found then raise exception 'NO_CASE'; end if;
+  if c.retired then raise exception 'CASE_RETIRED'; end if;
   if p_n < 1 or p_n > max_open(c.price) then raise exception 'BAD_N'; end if;
   cost := round(case_price(c) * p_n, 2);
   update profiles set balance = balance - cost, opened = opened + p_n, spent = spent + cost,
@@ -530,6 +534,7 @@ begin
   if p_rounds not between 1 and 5 or p_players not between 2 and 4 then raise exception 'BAD_INPUT'; end if;
   select * into c from cases where id = p_case;
   if not found then raise exception 'NO_CASE'; end if;
+  if c.retired then raise exception 'CASE_RETIRED'; end if;
   cost := round(case_price(c) * p_rounds, 2);
   update profiles set balance = balance - cost, opened = opened + p_rounds, spent = spent + cost, xp = xp + floor((floor(cost / 4) + 2 * p_rounds) * nd_mult(nd_hp, nd_junk))::int
    where id = uid and balance >= cost returning nickname into nick;

@@ -322,6 +322,10 @@ const ALL_CASES = window.CASES.map((c, idx) => {
   return { ...c, name: c.n, idx, pools, hero: SK[c.hero], count: Object.values(pools).reduce((a, l) => a + l.length, 0),
     full: c.price, price: onSale ? Math.round(c.price * (1 - c.sale) * 100 + 1e-7) / 100 : c.price, old: onSale ? c.price : c.old, onSale };
 });
+// seasonal cases that are no longer sold (free openings from the pass still work)
+const RETIRED = new Set(['c-halloween', 'c-haunted', 'c-reaper', 'c-bf', 'c-bf-deal']);
+ALL_CASES.forEach(c => { c.off = RETIRED.has(c.id); });
+const SHOP = ALL_CASES.filter(c => !c.off);
 const CUSTOM = ALL_CASES.filter(c => c.kind === 'custom');
 const OFFICIAL = ALL_CASES.filter(c => c.kind === 'official');
 OFFICIAL.forEach((c, i) => c.idx = i);
@@ -342,7 +346,7 @@ const ERR = {
   NOT_OPEN: 'Баттл уже начался или отменён', FULL: 'Мест уже нет', ALREADY_IN: 'Ты уже в этом баттле', NO_USER: 'Игрок с таким ником не найден',
   SELF: 'Нельзя подарить самому себе', NOT_OWNER: 'Этот предмет уже не твой', TARGET_TOO_CHEAP: 'Цель должна быть дороже ставки',
   NOT_CREATOR: 'Это может только создатель баттла', QUEST_NOT_DONE: 'Квест ещё не выполнен', LEVEL_LOCKED: 'Этот уровень ещё не открыт', PREMIUM_REQUIRED: 'Эта награда — только в премиум-пропуске', PASS_ENDED: 'Сезон боевого пропуска завершён', ALREADY_PREMIUM: 'Премиум уже куплен', ALREADY_CLAIMED: 'Награда уже получена',
-  XMAS_ENDED: 'Праздничная акция завершена', ALREADY_OPENED: 'Этот подарок уже открыт', BAD_GIFT: 'Нет такого подарка', GIFT_LOCKED: 'Эта рамка — из домика Санты',
+  CASE_RETIRED: 'Этот кейс больше не продаётся',  XMAS_ENDED: 'Праздничная акция завершена', ALREADY_OPENED: 'Этот подарок уже открыт', BAD_GIFT: 'Нет такого подарка', GIFT_LOCKED: 'Эта рамка — из домика Санты',
   NO_TICKETS: 'Бесплатных открытий не осталось', NO_PERK: 'Зелья уже нет', BAD_TARGET: 'Цель: от 1.01x до 1000x', BAD_BET: 'Минимальная ставка — $0.10', ONLINE_ONLY: 'Работает только онлайн', 'Invalid login credentials': 'Неверный ник или пароль', NO_PROFILE: 'Профиль не найден',
   'Anonymous sign-ins are disabled': 'Гостевой вход выключен на сервере', 'Password should be at least': 'Пароль — минимум 6 символов',
   'already registered': 'Этот ник уже зарегистрирован', 'Failed to fetch': 'Нет связи с сервером',
@@ -963,9 +967,7 @@ function pushTicker(h) {
 const H = { tab: 'all', q: '', sort: 'def' };
 const GROUPS = [
   ['xmas', gi('tree') + ' Рождество', 'праздничные кейсы: зимние скины и ножи «Ночь» и «Северный лес»'],
-  ['halloween', gi('pumpkin') + ' Хэллоуин', 'жуткие коллекции сезона'],
   ['stickers', gi('sticker') + ' Наклейки и граффити', 'кейсы за копейки — от $0.04'],
-  ['bf', gi('bf') + ' Black Friday', ALL_CASES.some(c => c.old) ? `скидки на ${ALL_CASES.filter(c => c.old).length} кейсов — до конца распродажи` : 'кейсы с пониженной наценкой'],
   ['knives', gi('knife') + ' Ножи и перчатки', '100% редкий предмет из каждого кейса'],
   ['vip', gi('sparkle') + ' Хайроллер', 'самые дорогие предметы игры — от $2 000 за кейс'],
   ['custom', gi('sparkle') + ' Авторские', 'выдуманные коллекции из реальных скинов'],
@@ -1065,7 +1067,7 @@ function viewHome() {
 }
 function drawCaseGrid() {
   const q = H.q.trim().toLowerCase();
-  let list = ALL_CASES.filter(c => (H.tab === 'all' || grpOf(c) === H.tab || (H.tab === 'bf' && c.onSale)) && (!q || c.name.toLowerCase().includes(q)));
+  let list = SHOP.filter(c => (H.tab === 'all' || grpOf(c) === H.tab) && (!q || c.name.toLowerCase().includes(q)));
   if (H.sort === 'pa') list.sort((a, b) => a.price - b.price);
   if (H.sort === 'pd') list.sort((a, b) => b.price - a.price);
   if (H.sort === 'nm') list.sort((a, b) => a.name.localeCompare(b.name));
@@ -1122,7 +1124,7 @@ function viewCase(id) {
   ${rare.length ? `<div class="section-head" id="rareHead"><h2 style="color:var(--gold)">${rareIco(c)} Редкие предметы</h2><span class="sub">${pct(c.odds.rare)} на весь список</span></div>
   <div class="grid-items">${rare.map(s => card(s, 'rare', 0)).join('')}</div>` : ''}`;
   const drawBtn = () => {
-    const b = $('#openBtn'); if (b) b.innerHTML = `Открыть ${C.n > 1 ? C.n + ' шт. ' : ''}за ${money(r2(c.price * C.n))}`;
+    const b = $('#openBtn'); if (b) { b.innerHTML = c.off ? 'Кейс больше не продаётся' : `Открыть ${C.n > 1 ? C.n + ' шт. ' : ''}за ${money(r2(c.price * C.n))}`; b.disabled = c.off; }
     const f = $('#freeBtn'), k = ticketsFor(c.id);
     if (f) { f.hidden = !k; f.innerHTML = `${gi('ticket')} Бесплатно ×${Math.min(k, C.n)} <small>(есть ${k})</small>`; }
   };
@@ -1728,7 +1730,7 @@ async function viewBattles() {
   if (!ONLINE) { main.innerHTML = onlineOnly('Кейс-баттлы'); return; }
   const qs = new URLSearchParams(location.hash.split('?')[1] || '');
   if (qs.get('case')) B.caseId = qs.get('case');
-  if (!caseById(B.caseId)) B.caseId = OFFICIAL[0].id;
+  if (!caseById(B.caseId) || caseById(B.caseId).off) B.caseId = OFFICIAL[0].id;
   const tk = viewToken;
   main.innerHTML = `
   <section class="battle-create glass edge">
@@ -1796,7 +1798,7 @@ async function viewBattles() {
 }
 
 function casePicker(cur, onPick) {
-  const list = ALL_CASES.slice().sort((a, b) => a.price - b.price);
+  const list = SHOP.slice().sort((a, b) => a.price - b.price);
   openSheet(`<h2>Выбери кейс</h2>
     <label class="search cp-search">${ICON.search}<input id="cpQ" placeholder="Поиск кейса" autocomplete="off"></label>
     <div class="cp-grid">${list.map(c => `<button class="cp-item ${c.id === cur ? 'on' : ''}" data-sact="pick" data-id="${c.id}" data-n="${esc(c.name.toLowerCase())}">
@@ -2489,34 +2491,6 @@ function santaCardHTML(link) {
     ${link ? `<button class="btn sm" data-go="#/santa">${gi('tree')} Домик Санты${xmasReady() ? ' · подарок ждёт' : ''}</button>` : ''}
   </section>`;
 }
-const HOUSE_SVG = `<svg class="xm-house" viewBox="0 0 360 240" aria-hidden="true"><defs>
-  <linearGradient id="xhSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a3a"/><stop offset="1" stop-color="#1d3a6b"/></linearGradient>
-  <linearGradient id="xhLog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a4f2a"/><stop offset="1" stop-color="#5a2f16"/></linearGradient>
-  <radialGradient id="xhWin"><stop offset="0" stop-color="#fff2b0"/><stop offset=".7" stop-color="#ffb43a"/><stop offset="1" stop-color="#ff8a1f"/></radialGradient>
-  <radialGradient id="xhGlow"><stop offset="0" stop-color="#ffc861" stop-opacity=".55"/><stop offset="1" stop-color="#ffc861" stop-opacity="0"/></radialGradient></defs>
-  <rect width="360" height="240" rx="22" fill="url(#xhSky)"/>
-  <g fill="#fff">${Array.from({ length: 26 }, (_, i) => `<circle cx="${(i * 137) % 350 + 5}" cy="${(i * 71) % 120 + 6}" r="${i % 4 ? 1 : 1.8}" opacity="${.4 + (i % 3) * .2}"/>`).join('')}</g>
-  <circle cx="300" cy="44" r="18" fill="#fff6d8"/><circle cx="308" cy="38" r="16" fill="url(#xhSky)"/>
-  <path d="M0 196q90-26 180-6t180-8v58H0z" fill="#e9f3ff"/><path d="M0 214q120-18 240-4t120-4v34H0z" fill="#d3e6fb"/>
-  <ellipse cx="150" cy="150" rx="120" ry="70" fill="url(#xhGlow)"/>
-  <rect x="118" y="38" width="16" height="40" fill="#6b3a1f"/><rect x="114" y="34" width="24" height="8" rx="3" fill="#fff"/>
-  <g class="xh-smoke" fill="#cfd8e6" opacity=".7"><circle cx="126" cy="24" r="6"/><circle cx="134" cy="12" r="8"/><circle cx="146" cy="0" r="9"/></g>
-  <rect x="70" y="110" width="160" height="88" fill="url(#xhLog)"/>
-  <g stroke="#4a2410" stroke-width="2" opacity=".55">${[122, 134, 146, 158, 170, 182].map(y => `<line x1="70" y1="${y}" x2="230" y2="${y}"/>`).join('')}</g>
-  <path d="M56 114L150 52l94 62z" fill="#a3141f"/><path d="M52 116L150 48l98 68-10 6-88-60-88 60z" fill="#fff"/><path d="M62 112q20-14 38-10t22-12 30 4 26-8 34 14 20 10" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/>
-  <rect x="88" y="132" width="36" height="32" rx="4" fill="url(#xhWin)"/><path d="M106 132v32M88 148h36" stroke="#5a2f16" stroke-width="3"/>
-  <rect x="176" y="132" width="36" height="32" rx="4" fill="url(#xhWin)"/><path d="M194 132v32M176 148h36" stroke="#5a2f16" stroke-width="3"/>
-  <rect x="134" y="146" width="32" height="52" rx="14" fill="#3a1a0c"/><circle cx="160" cy="174" r="2.2" fill="#ffd60a"/>
-  <circle cx="150" cy="140" r="10" fill="none" stroke="#1f8a4c" stroke-width="6"/><circle cx="150" cy="131" r="2.5" fill="#ff453a"/>
-  <path d="M56 116q16 10 32 0t32 0 30 0 32 0 32 0 30 0" stroke="#2a2a2a" stroke-width="1" fill="none"/>
-  <g class="xh-lights">${[64, 84, 104, 124, 144, 164, 184, 204, 224, 240].map((x, i) => `<circle cx="${x}" cy="${118 + (i % 2 ? 4 : 6)}" r="3.4" fill="${['#ff453a', '#ffd60a', '#30d158', '#64d2ff'][i % 4]}" style="--i:${i}"/>`).join('')}</g>
-  <g transform="translate(262 92)"><rect x="18" y="96" width="10" height="14" fill="#6b3a1f"/><path d="M23 0l24 34h-12l18 26h-12l20 36H-7l20-36H1l18-26H7z" fill="#1f8a4c"/>
-    <path d="M23 0l24 34h-12l18 26h-12l20 36H-7l20-36H1l18-26H7z" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="2 6"/>
-    <path d="M23-10l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z" fill="#ffd60a"/>
-    <g class="xh-lights">${[[14, 40], [32, 52], [10, 72], [36, 82], [22, 64], [26, 26]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="3" fill="${['#ff453a', '#ffd60a', '#64d2ff'][i % 3]}" style="--i:${i}"/>`).join('')}</g>
-    <rect x="-6" y="100" width="18" height="14" rx="2" fill="#ff453a"/><rect x="1" y="100" width="4" height="14" fill="#ffd60a"/><rect x="30" y="102" width="16" height="12" rx="2" fill="#64d2ff"/><rect x="36" y="102" width="4" height="12" fill="#fff"/></g>
-  <g transform="translate(22 150)"><circle cx="20" cy="40" r="20" fill="#fff"/><circle cx="20" cy="14" r="13" fill="#fff"/><circle cx="16" cy="12" r="1.6" fill="#222"/><circle cx="24" cy="12" r="1.6" fill="#222"/><path d="M20 15l9 2-9 2z" fill="#ff8a1f"/><rect x="9" y="-2" width="22" height="5" rx="1" fill="#222"/><rect x="13" y="-12" width="14" height="12" rx="1" fill="#222"/><path d="M8 24q12 6 24 0" stroke="#d7262e" stroke-width="4" fill="none"/></g>
-</svg>`;
 function viewSanta() {
   if (!ONLINE) { location.hash = '#/'; return; }
   let day = utcDay(0);
@@ -2526,12 +2500,12 @@ function viewSanta() {
       const open = got.includes(r.gift), fr = r.kind === 'frame';
       return `<div class="xg ${open ? 'open' : ready ? 'ready' : 'wait'}" data-g="${r.gift}" style="--h:${(i * 67) % 360};--i:${i}">
         ${open ? `<span class="xg-n">${r.gift}</span><div class="xg-art">${xmArt(r)}</div><b>${xmName(r)}</b><span class="xg-sub">${xmSub(r)}</span>${fr ? (S.frame === r.frame ? `<span class="bp-state">${ICON.check} надета</span>` : `<button class="btn sm primary" data-act="wearFrame" data-fr="${r.frame}">Надеть</button>`) : ''}`
-          : `<button class="xg-box" data-act="xgOpen" data-g="${r.gift}" ${ready ? '' : 'disabled'} aria-label="Подарок ${r.gift}"><i class="xg-lid"></i><i class="xg-body"></i><i class="xg-bow"></i><em>${r.gift}</em></button><span class="xg-sub">${ready ? 'открыть' : ended ? 'не открыт' : 'завтра'}</span>`}
+          : `<button class="xg-box" data-act="xgOpen" data-g="${r.gift}" ${ready ? '' : 'disabled'} aria-label="Подарок ${r.gift}"><img src="xm-g${String(r.gift).padStart(2, '0')}.webp" alt="" loading="lazy"><em>${r.gift}</em></button><span class="xg-sub">${ready ? 'открыть' : ended ? 'не открыт' : 'завтра'}</span>`}
       </div>`;
     }).join('');
     main.innerHTML = `
     <section class="xm-hero glass edge">
-      ${HOUSE_SVG}
+      <img class="xm-house" src="xm-house.webp" alt="Ёлка с подарками у камина">
       <div class="xm-text">
         <div class="season-chip"><span>${gi('tree')} Домик Санты</span><i>·</i><span>до 31 декабря</span></div>
         <h1>Подарки под ёлкой</h1>
